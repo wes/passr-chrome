@@ -10,7 +10,7 @@ NAME="com.passr.host"
 REPO_RAW="https://raw.githubusercontent.com/wes/passr-chrome/main"
 # Unpacked/dev build (pinned by the "key" in extension/manifest.json) and the Chrome Web Store build.
 DEV_ID="nhkiodgoijpenbjclggfpgecbianeicp"
-STORE_ID=""
+STORE_ID="igkfdhabnkdffkopopbmcegflmjidiie"
 DEST="${XDG_DATA_HOME:-$HOME/.local/share}/passr-chrome"
 
 if [ "$(uname)" = "Darwin" ]; then
