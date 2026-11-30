@@ -4,22 +4,39 @@ const $q = document.getElementById("q");
 const $list = document.getElementById("list");
 const $status = document.getElementById("status");
 const $site = document.getElementById("site");
+const $unlock = document.getElementById("unlock");
+const $pw = document.getElementById("pw");
+const $remember = document.getElementById("remember");
 
 let entries = [];
 let rows = [];
 let sel = 0;
 let tab = null;
 let site = null;
+let view = "";        // "list" or "unlock"; "" until we know whether the key is locked
+let pending = null;   // { entry, action } to run once unlocked
 
-// All host requests go through the background worker, which outlives the popup
-// (it closes when the passphrase dialog takes focus).
+// All host requests go through the background worker, which outlives the popup.
 async function native(msg) {
   const res = await chrome.runtime.sendMessage(msg);
   if (res?.error) {
     clearFlag();
-    throw new Error(res.error);
+    throw Object.assign(new Error(res.error), { locked: !!res.locked });
   }
   return res;
+}
+
+function show(v, note = "") {
+  view = document.body.dataset.view = v;
+  if (v === "unlock") { status(note); $pw.focus(); } else $q.focus();
+}
+
+// A request failed because the key is locked: ask for the passphrase, then retry.
+function askUnlock(e, entry, action) {
+  if (!e.locked) return false;
+  pending = { entry, action };
+  show("unlock", action === "fill" ? `Unlock to fill ${entry}` : `Unlock to copy ${action} from ${entry}`);
+  return true;
 }
 
 function clearFlag() {
@@ -54,6 +71,7 @@ function render() {
   });
   $list.replaceChildren(frag);
   highlight();
+  if (view !== "list") return;
   if (entries.length && !rows.length) status("No matches");
   else if (!$status.classList.contains("err")) status("");
 }
@@ -98,7 +116,7 @@ async function copy(entry, field) {
     status(`Copied ${field} · clears in ${res.seconds}s`);
     setTimeout(() => window.close(), 700);
   } catch (e) {
-    status(e.message, true);
+    if (!askUnlock(e, entry, field)) status(e.message, true);
   }
 }
 
@@ -109,13 +127,54 @@ async function fill(entry) {
     await native({ cmd: "fill", entry, tabId: tab.id });
     window.close();
   } catch (e) {
+    if (!askUnlock(e, entry, "fill")) status(e.message, true);
+  }
+}
+
+$unlock.addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const passphrase = $pw.value;
+  if (!passphrase || $pw.readOnly) return;
+  $pw.readOnly = true;
+  status("Unlocking…");
+  try {
+    await native({ cmd: "unlock", passphrase, entry: pending?.entry, remember: +$remember.value });
+  } catch (e) {
+    $pw.readOnly = false;
+    $pw.select();
+    status(e.locked ? "Wrong passphrase. Try again." : e.message, true);
+    return;
+  }
+  $pw.value = "";
+  $pw.readOnly = false;
+  status("");
+  show("list");
+  const p = pending;
+  pending = null;
+  if (p?.action === "fill") fill(p.entry);
+  else if (p) copy(p.entry, p.action);
+});
+
+$remember.addEventListener("change", () => chrome.storage.local.set({ rememberFor: +$remember.value }));
+
+async function lock() {
+  try {
+    await native({ cmd: "lock" });
+    pending = null;
+    show("unlock", "Locked");
+  } catch (e) {
     status(e.message, true);
   }
 }
 
+document.getElementById("lock").addEventListener("click", lock);
+
 document.addEventListener("keydown", ev => {
+  if (view !== "list") return;
   const mod = ev.metaKey || ev.ctrlKey;
-  if (ev.key === "ArrowDown" || (ev.ctrlKey && ev.key === "n")) {
+  if (mod && ev.key === "l") {
+    ev.preventDefault(); lock();
+  } else if (ev.key === "ArrowDown" || (ev.ctrlKey && ev.key === "n")) {
     sel = Math.min(sel + 1, rows.length - 1); highlight(); ev.preventDefault();
   } else if (ev.key === "ArrowUp" || (ev.ctrlKey && ev.key === "p")) {
     sel = Math.max(sel - 1, 0); highlight(); ev.preventDefault();
@@ -140,15 +199,30 @@ if (!/Mac/.test(navigator.platform)) {
 }
 
 (async () => {
-  const [cached, tabs] = await Promise.all([
-    chrome.storage.session.get(["entries", "lastError"]),
+  const [cached, prefs, tabs] = await Promise.all([
+    chrome.storage.session.get(["entries", "lastError", "rememberedUntil"]),
+    chrome.storage.local.get("rememberFor"),
     chrome.tabs.query({ active: true, currentWindow: true }),
   ]);
   tab = tabs[0];
   site = tab?.url && /^https?:/.test(tab.url) ? siteInfo(tab.url) : null;
   $site.textContent = site?.domain || "";
+  $remember.value = String(prefs.rememberFor ?? 480);
+  // If passr is holding the passphrase, go straight to the list. Otherwise wait for the
+  // check below, so a passphrase is never typed into the search box or vice versa.
+  const until = cached.rememberedUntil;
+  if (until === null || until > Date.now()) show("list");
   if (cached.entries) { entries = cached.entries; render(); }
   if (cached.lastError) { status(cached.lastError, true); clearFlag(); }
+
+  native({ cmd: "unlock" }).then(
+    () => { if (!view) show("list"); },
+    e => {
+      if (e.locked) { if (view !== "unlock") show("unlock"); return; }
+      if (!view) show("list");
+      status(e.message, true);
+    },
+  );
 
   try {
     const res = await native({ cmd: "list" });

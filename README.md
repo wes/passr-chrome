@@ -38,6 +38,7 @@ Press **⌥⇧P** or click the icon. To change the shortcut, go to `chrome://ext
 | ⇧↵ or ⌘C | copy password |
 | ⌘U | copy username |
 | ⌘O | copy OTP code |
+| ⌘L | lock (forget the passphrase) |
 
 On Linux, use Ctrl in place of ⌘. The clipboard clears after 45s, or after `$PASSWORD_STORE_CLIP_TIME` if you set it, as long as nothing else has been copied in the meantime.
 
@@ -67,9 +68,13 @@ A few brand aliases (bsky → bluesky, etc.) live in [`extension/match.js`](exte
 
 ## GPG passphrase
 
-When your key is locked, passr asks for the passphrase in its own dialog. It uses your GUI pinentry if you have one (`pinentry-mac`, `pinentry-gnome3`, `pinentry-qt`), or a native macOS dialog otherwise. gpg-agent then caches the passphrase as usual, and your gpg-agent config is left untouched.
+When your key is locked, passr asks for the passphrase right in the popup, before showing the list. Type it, press Enter, then pick an entry. gpg never opens a dialog of its own.
 
-gpg-agent forgets the passphrase after 10 minutes idle (and after 2 hours at most). To be asked less often, raise both limits in `~/.gnupg/gpg-agent.conf`:
+Use **Remember for** to choose how long passr keeps the passphrase: 15 minutes, 1 hour, 8 hours (the default), or until you quit the browser. While it's remembered, passr unlocks gpg-agent again whenever gpg-agent forgets it, so you aren't asked again. The passphrase is held only in the browser's in-memory session storage. It's never written to disk, and it's dropped when the time runs out or the browser quits.
+
+Press **⌘L** (or click **lock**) to forget it right away. Locking also clears gpg-agent's cached passphrases, so the next use of gpg anywhere asks again.
+
+Your gpg-agent config is left untouched. If you'd rather keep the passphrase only in gpg-agent, pick 15 minutes and raise gpg-agent's own limits in `~/.gnupg/gpg-agent.conf`:
 
 ```
 default-cache-ttl 28800

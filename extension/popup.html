@@ -5,8 +5,24 @@
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
+  <form id="unlock" autocomplete="off">
+    <div class="field">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="3" y="7" width="10" height="7.5" rx="1.6" fill="currentColor"/></svg>
+      <input id="pw" type="password" placeholder="GPG passphrase" aria-label="GPG passphrase" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="opts">
+      <label for="remember">Remember for</label>
+      <select id="remember">
+        <option value="15">15 minutes</option>
+        <option value="60">1 hour</option>
+        <option value="480">8 hours</option>
+        <option value="0">until browser quits</option>
+      </select>
+      <button type="submit">Unlock</button>
+    </div>
+  </form>
   <header>
-    <input id="q" type="text" placeholder="Search pass…" autocomplete="off" spellcheck="false" autofocus>
+    <input id="q" type="text" placeholder="Search pass…" autocomplete="off" spellcheck="false">
     <span id="site"></span>
   </header>
   <ul id="list"></ul>
@@ -16,6 +32,7 @@
     <span><kbd>⌘C</kbd> pass</span>
     <span><kbd>⌘U</kbd> user</span>
     <span><kbd>⌘O</kbd> otp</span>
+    <button id="lock" type="button" title="Forget the passphrase until you enter it again"><kbd>⌘L</kbd> lock</button>
   </footer>
   <script src="match.js"></script>
   <script src="popup.js"></script>

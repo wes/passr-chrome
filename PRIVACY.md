@@ -1,6 +1,6 @@
 # passr privacy policy
 
-_Last updated: September 24, 2026_
+_Last updated: November 30, 2026_
 
 passr is a browser front end for [`pass`](https://www.passwordstore.org/). It runs entirely on your computer.
 
@@ -11,7 +11,11 @@ passr is a browser front end for [`pass`](https://www.passwordstore.org/). It ru
   - put on your clipboard, when you ask to copy it (it's cleared after 45 seconds).
 
   Decrypted values are never stored anywhere.
-- **What is stored:** the list of entry *names* (not their contents) is kept in the browser's in-memory session storage, so the popup opens instantly. It's gone when the browser closes.
+- **What is stored:** all of this lives in the browser's in-memory session storage, which is never written to disk and is gone when the browser closes:
+  - the list of entry *names* (not their contents), so the popup opens instantly;
+  - your GPG passphrase, if you unlock in the popup, for as long as you choose under "Remember for" (15 minutes to the whole browser session). passr passes it only to your local `gpg`, and forgets it when that time runs out, when you lock (⌘L), or when the browser quits.
+
+  passr also saves your "Remember for" choice (just the duration) in the browser's local settings.
 - **Page access:** passr reads or changes a page only when you trigger a fill, and then only to find the login fields and fill them. It uses Chrome's `activeTab` permission, so it has no standing access to any site.
 
 The source code is public: https://github.com/wes/passr-chrome
